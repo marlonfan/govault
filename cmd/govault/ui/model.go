@@ -474,6 +474,7 @@ type AppModel struct {
 	ListSelection *base.Selection
 	// listRef is the list pane, whose keyboard focus Delete needs.
 	listRef      core.Ref
+	itemListRef  core.Ref
 	shownIDs     []string
 	BulkBusy     *core.Signal[bool]
 	BulkDialog   *core.Signal[*BulkDialog]
@@ -2540,13 +2541,20 @@ func (m *AppModel) EffectiveSearchFilter() state.SearchFilter {
 }
 
 func (m *AppModel) SetSearchAll(on bool) {
-	m.clearMultiSelection()
-	m.SearchAll.Set(on)
-	m.RefreshFilteredList()
+	changed := on != m.SearchAll.Get()
+	m.Scope.Batch(func() {
+		m.clearMultiSelection()
+		m.SearchAll.Set(on)
+		m.RefreshFilteredList()
+		if changed {
+			m.itemListRef.ScrollTo(core.Point{}, false)
+		}
+	})
 }
 
 func (m *AppModel) SetSearchQuery(q string) {
 	m.ResetIdleTimer()
+	changed := q != m.SearchQuery.Get()
 	m.Scope.Batch(func() {
 		if strings.TrimSpace(q) != "" && m.Route.Get() != RouteVault {
 			m.Route.Set(RouteVault)
@@ -2554,11 +2562,14 @@ func (m *AppModel) SetSearchQuery(q string) {
 		if strings.TrimSpace(q) == "" {
 			m.SearchAll.Set(false)
 		}
-		if q != m.SearchQuery.Get() {
+		if changed {
 			m.clearMultiSelection()
 		}
 		m.SearchQuery.Set(q)
 		m.RefreshFilteredList()
+		if changed {
+			m.itemListRef.ScrollTo(core.Point{}, false)
+		}
 	})
 }
 

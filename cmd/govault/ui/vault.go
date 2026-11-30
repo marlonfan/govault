@@ -908,6 +908,7 @@ func itemListPane(cx *core.Scope, m *AppModel) core.Node {
 			trashBar(cx, m),
 			core.View{Ref: &m.listRef, Class: "flex-1", Children: []core.Node{base.List{
 				TestID:            "vault-item-list",
+				Ref:               &m.itemListRef,
 				Label:             locales.VaultItems(cx),
 				Class:             "flex-1",
 				ListClass:         "pt-2 pb-2",
