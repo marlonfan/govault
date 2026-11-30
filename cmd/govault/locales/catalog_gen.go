@@ -2288,6 +2288,10 @@ const (
 	textSshAgent
 	textEnableSSHAgent
 	textEnableSSHAgentDetail
+	textSshSignTitle
+	textSshSignDescription
+	textSshSignDeny
+	textSshSignAllowOnce
 	textSocket
 	textCopySSHAuthSock
 	textSshAgentInUse
@@ -2885,6 +2889,10 @@ var keyOfText = [numTexts]string{
 	"sshAgent",
 	"enableSSHAgent",
 	"enableSSHAgentDetail",
+	"sshSignTitle",
+	"sshSignDescription",
+	"sshSignDeny",
+	"sshSignAllowOnce",
 	"socket",
 	"copySSHAuthSock",
 	"sshAgentInUse",
@@ -3480,6 +3488,10 @@ var textsEn = i18n.NewTexts(""+
 	"SSH Agent"+
 	"Enable SSH agent"+
 	"Serve SSH keys from the unlocked vault. Keys with master password reprompt are not served."+
+	"Allow SSH signing?"+
+	"An SSH agent client is asking to sign with this vault key. Allow only if you expected this request."+
+	"Deny"+
+	"Allow Once"+
 	"Socket"+
 	"Copy SSH_AUTH_SOCK"+
 	"Another process already serves this socket."+
@@ -4072,6 +4084,10 @@ var textsEn = i18n.NewTexts(""+
 		9,
 		16,
 		90,
+		18,
+		99,
+		4,
+		10,
 		6,
 		18,
 		43,
@@ -4667,6 +4683,10 @@ var textsDe = i18n.NewTexts(""+
 	"SSH-Agent"+
 	"SSH-Agent aktivieren"+
 	"Stellt SSH-Schlüssel aus dem entsperrten Tresor bereit. Schlüssel mit Master-Passwort-Abfrage werden nicht bereitgestellt."+
+	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"SSH_AUTH_SOCK kopieren"+
 	"Ein anderer Prozess verwendet diesen Socket bereits."+
@@ -5259,6 +5279,10 @@ var textsDe = i18n.NewTexts(""+
 		9,
 		20,
 		124,
+		0,
+		0,
+		0,
+		0,
 		6,
 		22,
 		52,
@@ -5854,6 +5878,10 @@ var textsEs = i18n.NewTexts(""+
 	"Agente SSH"+
 	"Activar agente SSH"+
 	"Sirve claves SSH desde la caja fuerte desbloqueada. Las claves con petición de contraseña maestra no se sirven."+
+	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"Copiar SSH_AUTH_SOCK"+
 	"Otro proceso ya está usando este socket."+
@@ -6446,6 +6474,10 @@ var textsEs = i18n.NewTexts(""+
 		10,
 		18,
 		113,
+		0,
+		0,
+		0,
+		0,
 		6,
 		20,
 		41,
@@ -7041,6 +7073,10 @@ var textsFr = i18n.NewTexts(""+
 	"Agent SSH"+
 	"Activer l’agent SSH"+
 	"Sert les clés SSH du coffre déverrouillé. Les clés avec ressaisie du mot de passe principal ne sont pas servies."+
+	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"Copier SSH_AUTH_SOCK"+
 	"Un autre processus utilise déjà ce socket."+
@@ -7633,6 +7669,10 @@ var textsFr = i18n.NewTexts(""+
 		9,
 		21,
 		116,
+		0,
+		0,
+		0,
+		0,
 		6,
 		20,
 		44,
@@ -8228,6 +8268,10 @@ var textsJa = i18n.NewTexts(""+
 	"SSH エージェント"+
 	"SSH エージェントを有効にする"+
 	"ロック解除中の保管庫から SSH キーを提供します。マスターパスワード再要求が設定されたキーは提供されません。"+
+	""+
+	""+
+	""+
+	""+
 	"ソケット"+
 	"SSH_AUTH_SOCK をコピー"+
 	"別のプロセスがこのソケットを使用中です。"+
@@ -8820,6 +8864,10 @@ var textsJa = i18n.NewTexts(""+
 		22,
 		40,
 		155,
+		0,
+		0,
+		0,
+		0,
 		12,
 		26,
 		60,
@@ -9415,6 +9463,10 @@ var textsKo = i18n.NewTexts(""+
 	"SSH 에이전트"+
 	"SSH 에이전트 활성화"+
 	"잠금 해제된 보관함에서 SSH 키를 제공합니다. 마스터 비밀번호 재확인이 설정된 키는 제공되지 않습니다."+
+	""+
+	""+
+	""+
+	""+
 	"소켓"+
 	"SSH_AUTH_SOCK 복사"+
 	"다른 프로세스가 이미 이 소켓을 사용 중입니다."+
@@ -10007,6 +10059,10 @@ var textsKo = i18n.NewTexts(""+
 		16,
 		26,
 		140,
+		0,
+		0,
+		0,
+		0,
 		6,
 		20,
 		64,
@@ -10602,6 +10658,10 @@ var textsPtBR = i18n.NewTexts(""+
 	"Agente SSH"+
 	"Ativar agente SSH"+
 	"Fornece chaves SSH do cofre desbloqueado. Chaves com resolicitação de senha principal não são fornecidas."+
+	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"Copiar SSH_AUTH_SOCK"+
 	"Outro processo já está usando este socket."+
@@ -11194,6 +11254,10 @@ var textsPtBR = i18n.NewTexts(""+
 		10,
 		17,
 		109,
+		0,
+		0,
+		0,
+		0,
 		6,
 		20,
 		44,
@@ -11789,6 +11853,10 @@ var textsRu = i18n.NewTexts(""+
 	"SSH-агент"+
 	"Включить SSH-агент"+
 	"Предоставлять ключи SSH из разблокированного хранилища. Ключи с запросом мастер-пароля не предоставляются."+
+	""+
+	""+
+	""+
+	""+
 	"Сокет"+
 	"Копировать SSH_AUTH_SOCK"+
 	"Этот сокет уже используется другим процессом."+
@@ -12381,6 +12449,10 @@ var textsRu = i18n.NewTexts(""+
 		14,
 		31,
 		195,
+		0,
+		0,
+		0,
+		0,
 		10,
 		34,
 		84,
@@ -12976,6 +13048,10 @@ var textsZhHans = i18n.NewTexts(""+
 	"SSH 代理"+
 	"启用 SSH 代理"+
 	"从已解锁的密码库提供 SSH 密钥。启用了主密码二次验证的密钥不会被提供。"+
+	"允许 SSH 签名？"+
+	"有客户端通过 SSH 代理请求使用此密码库密钥签名。请仅在预期有此请求时允许。"+
+	"拒绝"+
+	"仅允许一次"+
 	"套接字"+
 	"复制 SSH_AUTH_SOCK"+
 	"另一个进程已占用此套接字。"+
@@ -13568,6 +13644,10 @@ var textsZhHans = i18n.NewTexts(""+
 		10,
 		17,
 		101,
+		20,
+		107,
+		6,
+		15,
 		9,
 		20,
 		39,
@@ -14163,6 +14243,10 @@ var textsZhHant = i18n.NewTexts(""+
 	"SSH 代理程式"+
 	"啟用 SSH 代理程式"+
 	"從已解鎖的密碼庫提供 SSH 金鑰。已啟用重新詢問主密碼的金鑰不會提供。"+
+	"允許 SSH 簽章？"+
+	"有用戶端透過 SSH 代理程式要求使用此密碼庫金鑰簽章。請只在預期有此要求時允許。"+
+	"拒絕"+
+	"僅允許一次"+
 	"通訊端"+
 	"複製 SSH_AUTH_SOCK"+
 	"另一個程序已使用此通訊端。"+
@@ -14755,6 +14839,10 @@ var textsZhHant = i18n.NewTexts(""+
 		16,
 		23,
 		98,
+		20,
+		113,
+		6,
+		15,
 		9,
 		20,
 		39,
@@ -26230,6 +26318,34 @@ func EnableSSHAgentDetail(cx *core.Scope) string { return For(cx).EnableSSHAgent
 
 // EnableSSHAgentDetail is the package's EnableSSHAgentDetail in the language of msgs.
 func (msgs Messages) EnableSSHAgentDetail() string { return msgs.text(textEnableSSHAgentDetail) }
+
+// SshSignTitle says "Allow SSH signing?"
+// in the language the app shows under cx.
+func SshSignTitle(cx *core.Scope) string { return For(cx).SshSignTitle() }
+
+// SshSignTitle is the package's SshSignTitle in the language of msgs.
+func (msgs Messages) SshSignTitle() string { return msgs.text(textSshSignTitle) }
+
+// SshSignDescription says "An SSH agent client is asking to sign with this vault key. Allow only if you expected this request."
+// in the language the app shows under cx.
+func SshSignDescription(cx *core.Scope) string { return For(cx).SshSignDescription() }
+
+// SshSignDescription is the package's SshSignDescription in the language of msgs.
+func (msgs Messages) SshSignDescription() string { return msgs.text(textSshSignDescription) }
+
+// SshSignDeny says "Deny"
+// in the language the app shows under cx.
+func SshSignDeny(cx *core.Scope) string { return For(cx).SshSignDeny() }
+
+// SshSignDeny is the package's SshSignDeny in the language of msgs.
+func (msgs Messages) SshSignDeny() string { return msgs.text(textSshSignDeny) }
+
+// SshSignAllowOnce says "Allow Once"
+// in the language the app shows under cx.
+func SshSignAllowOnce(cx *core.Scope) string { return For(cx).SshSignAllowOnce() }
+
+// SshSignAllowOnce is the package's SshSignAllowOnce in the language of msgs.
+func (msgs Messages) SshSignAllowOnce() string { return msgs.text(textSshSignAllowOnce) }
 
 // Socket says "Socket"
 // in the language the app shows under cx.

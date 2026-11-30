@@ -21,6 +21,7 @@ func MainWindowView(cx *core.Scope, m *AppModel) core.Node {
 	window := cx.CurrentWindow()
 	cx.Cleanup(func() {
 		if m.windowScope == cx {
+			m.finishSSHApproval(false)
 			m.windowScope = nil
 		}
 		if prompt := m.pendingBiometric; prompt != nil && prompt.window == window {
@@ -56,6 +57,7 @@ func mainWindowContent(m *AppModel) core.Node {
 				}
 			}),
 			whenUnlocked(m, func(*core.Scope) core.Node { return repromptDialog(m) }),
+			whenUnlocked(m, func(cx *core.Scope) core.Node { return sshApprovalDialog(cx, m) }),
 			whenUnlocked(m, func(cx *core.Scope) core.Node { return backupDialog(cx, m) }),
 			whenUnlocked(m, func(cx *core.Scope) core.Node { return bulkDialog(cx, m) }),
 			whenUnlocked(m, func(*core.Scope) core.Node { return folderDialog(m) }),

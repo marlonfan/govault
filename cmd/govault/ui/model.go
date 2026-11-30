@@ -169,6 +169,7 @@ type PlatformHooks struct {
 	VerifyMasterPassword func(accountID string, password []byte) error
 	PrefsKey             string
 	SSHAgent             SSHAgentHost
+	ShowSSHApproval      func()
 	// BiometricHardwareBound reports whether the biometric key of an account is
 	// in a keychain that macOS releases only after its own Touch ID check.
 	BiometricHardwareBound func(accountID string) bool
@@ -196,7 +197,7 @@ var ErrBiometricCancelled = errors.New("biometric authentication cancelled")
 // SSHAgentHost runs the local ssh-agent socket that serves vault SSH keys.
 type SSHAgentHost interface {
 	SocketPath() string
-	Start() error
+	Start(confirm sshagent.ConfirmSign) error
 	Stop()
 	SetKeys(keys []sshagent.Key)
 	Clear()
@@ -535,6 +536,7 @@ type AppModel struct {
 	draftSeq uint64
 
 	SSHAgentError *core.Signal[string]
+	sshApproval   *core.Signal[*sshApproval]
 	vaultRev      *core.Signal[int]
 
 	Toaster *ui.Toaster
@@ -709,6 +711,7 @@ func NewAppModel(app *core.Scope, coreSvc state.VaultService, hooks PlatformHook
 		ImportShowIdentical: core.NewSignal(app, false),
 		ImportBusy:          core.NewSignal(app, false),
 		SSHAgentError:       core.NewSignal(app, ""),
+		sshApproval:         core.NewSignal[*sshApproval](app, nil),
 		vaultRev:            core.NewSignal(app, 0),
 		Toaster:             ui.NewToaster(app),
 	}
@@ -2506,7 +2509,7 @@ func (m *AppModel) syncSSHAgent() {
 		m.SSHAgentError.Set("")
 		return
 	}
-	if err := host.Start(); err != nil {
+	if err := host.Start(m.confirmSSHSign); err != nil {
 		m.SSHAgentError.Set(m.errorText(err))
 		return
 	}

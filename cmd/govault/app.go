@@ -192,6 +192,7 @@ func (s *DesktopShell) platformHooks(secrets store.SecretStore) govaultui.Platfo
 	}
 	if s.sshAgent != nil {
 		hooks.SSHAgent = s.sshAgent
+		hooks.ShowSSHApproval = s.OpenMainWindow
 	}
 	if runtime.GOOS == "darwin" {
 		if tool, err := clitool.New(); err == nil {

@@ -4,6 +4,7 @@ package sshagent
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/rand"
@@ -12,6 +13,7 @@ import (
 	"math/big"
 	"net"
 	"sync"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 	"golang.org/x/crypto/ssh/agent"
@@ -36,24 +38,44 @@ type loadedKey struct {
 	comment string
 }
 
-type Server struct {
-	path string
-	ln   net.Listener
+// SignRequest identifies the key for one request without exposing private
+// key material or client-supplied data.
+type SignRequest struct {
+	Comment     string
+	Fingerprint string
+}
 
-	mu     sync.RWMutex
-	keys   []loadedKey
-	conns  map[net.Conn]struct{}
-	closed bool
-	wg     sync.WaitGroup
+// ConfirmSign must return false on cancellation and stop waiting when ctx is done.
+type ConfirmSign func(ctx context.Context, request SignRequest) bool
+
+const approvalTimeout = 30 * time.Second
+
+type Server struct {
+	path    string
+	ln      net.Listener
+	confirm ConfirmSign
+
+	mu         sync.RWMutex
+	keys       []loadedKey
+	keyContext context.Context
+	cancelKeys context.CancelFunc
+	conns      map[net.Conn]struct{}
+	closed     bool
+	wg         sync.WaitGroup
 }
 
 // Listen starts serving an empty agent on a user-private Unix socket at path.
-func Listen(path string) (*Server, error) {
+// Without an approval callback, signing requests are denied.
+func Listen(path string, confirm ConfirmSign) (*Server, error) {
 	ln, err := listen(path)
 	if err != nil {
 		return nil, err
 	}
-	s := &Server{path: path, ln: ln, conns: map[net.Conn]struct{}{}}
+	ctx, cancel := context.WithCancel(context.Background())
+	s := &Server{
+		path: path, ln: ln, confirm: confirm, keyContext: ctx, cancelKeys: cancel,
+		conns: map[net.Conn]struct{}{},
+	}
 	s.wg.Add(1)
 	go s.acceptLoop()
 	return s, nil
@@ -81,6 +103,9 @@ func (s *Server) SetKeys(keys []Key) int {
 	old := s.keys
 	if s.closed {
 		old, loaded = loaded, nil
+	} else {
+		s.cancelKeys()
+		s.keyContext, s.cancelKeys = context.WithCancel(context.Background())
 	}
 	s.keys = loaded
 	s.mu.Unlock()
@@ -90,11 +115,7 @@ func (s *Server) SetKeys(keys []Key) int {
 
 // Clear drops and zeroes every served key.
 func (s *Server) Clear() {
-	s.mu.Lock()
-	old := s.keys
-	s.keys = nil
-	s.mu.Unlock()
-	zeroKeys(old)
+	s.SetKeys(nil)
 }
 
 func (s *Server) Close() error {
@@ -104,6 +125,7 @@ func (s *Server) Close() error {
 		return nil
 	}
 	s.closed = true
+	s.cancelKeys()
 	old := s.keys
 	s.keys = nil
 	for c := range s.conns {
@@ -163,29 +185,52 @@ func (a readOnlyAgent) Sign(key ssh.PublicKey, data []byte) (*ssh.Signature, err
 }
 
 func (a readOnlyAgent) SignWithFlags(key ssh.PublicKey, data []byte, flags agent.SignatureFlags) (*ssh.Signature, error) {
+	s := a.s
 	want := key.Marshal()
-	a.s.mu.RLock()
-	defer a.s.mu.RUnlock()
-	for _, k := range a.s.keys {
-		if !bytes.Equal(k.blob, want) {
-			continue
+	s.mu.RLock()
+	idx := -1
+	var request SignRequest
+	for i, k := range s.keys {
+		if bytes.Equal(k.blob, want) {
+			idx = i
+			request = SignRequest{Comment: k.comment, Fingerprint: ssh.FingerprintSHA256(k.signer.PublicKey())}
+			break
 		}
-		var alg string
-		switch {
-		case flags&agent.SignatureFlagRsaSha512 != 0:
-			alg = ssh.KeyAlgoRSASHA512
-		case flags&agent.SignatureFlagRsaSha256 != 0:
-			alg = ssh.KeyAlgoRSASHA256
-		default:
-			return k.signer.Sign(rand.Reader, data)
-		}
-		algSigner, ok := k.signer.(ssh.AlgorithmSigner)
-		if !ok {
-			return nil, errors.New("sshagent: key does not support the requested signature algorithm")
-		}
-		return algSigner.SignWithAlgorithm(rand.Reader, data, alg)
 	}
-	return nil, errors.New("sshagent: key not found")
+	keyContext := s.keyContext
+	s.mu.RUnlock()
+	if idx < 0 {
+		return nil, errors.New("sshagent: key not found")
+	}
+
+	// Do not hold the key lock while waiting for the UI. Locking the vault,
+	// refreshing its keys or closing the server cancels this key snapshot.
+	ctx, cancel := context.WithTimeout(keyContext, approvalTimeout)
+	defer cancel()
+	if s.confirm == nil || ctx.Err() != nil || !s.confirm(ctx, request) {
+		return nil, errors.New("sshagent: signing request denied")
+	}
+
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if ctx.Err() != nil {
+		return nil, errors.New("sshagent: signing approval expired")
+	}
+	signer := s.keys[idx].signer
+	var alg string
+	switch {
+	case flags&agent.SignatureFlagRsaSha512 != 0:
+		alg = ssh.KeyAlgoRSASHA512
+	case flags&agent.SignatureFlagRsaSha256 != 0:
+		alg = ssh.KeyAlgoRSASHA256
+	default:
+		return signer.Sign(rand.Reader, data)
+	}
+	algSigner, ok := signer.(ssh.AlgorithmSigner)
+	if !ok {
+		return nil, errors.New("sshagent: key does not support the requested signature algorithm")
+	}
+	return algSigner.SignWithAlgorithm(rand.Reader, data, alg)
 }
 
 func (readOnlyAgent) Add(agent.AddedKey) error       { return ErrReadOnly }

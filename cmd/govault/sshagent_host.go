@@ -25,13 +25,13 @@ func newSSHAgentHost(goos, dataDir string) *sshAgentHost {
 
 func (h *sshAgentHost) SocketPath() string { return h.path }
 
-func (h *sshAgentHost) Start() error {
+func (h *sshAgentHost) Start(confirm sshagent.ConfirmSign) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.srv != nil {
 		return nil
 	}
-	srv, err := sshagent.Listen(h.path)
+	srv, err := sshagent.Listen(h.path, confirm)
 	if err != nil {
 		return err
 	}

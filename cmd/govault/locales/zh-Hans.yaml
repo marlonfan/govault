@@ -644,6 +644,10 @@ checkForUpdates: 检查更新
 sshAgent: SSH 代理
 enableSSHAgent: 启用 SSH 代理
 enableSSHAgentDetail: 从已解锁的密码库提供 SSH 密钥。启用了主密码二次验证的密钥不会被提供。
+sshSignTitle: "允许 SSH 签名？"
+sshSignDescription: "有客户端通过 SSH 代理请求使用此密码库密钥签名。请仅在预期有此请求时允许。"
+sshSignDeny: "拒绝"
+sshSignAllowOnce: "仅允许一次"
 socket: 套接字
 copySSHAuthSock: 复制 SSH_AUTH_SOCK
 sshAgentUnavailable: "代理不可用：{reason}"

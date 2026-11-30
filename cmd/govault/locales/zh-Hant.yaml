@@ -644,6 +644,10 @@ checkForUpdates: 檢查更新
 sshAgent: SSH 代理程式
 enableSSHAgent: 啟用 SSH 代理程式
 enableSSHAgentDetail: 從已解鎖的密碼庫提供 SSH 金鑰。已啟用重新詢問主密碼的金鑰不會提供。
+sshSignTitle: "允許 SSH 簽章？"
+sshSignDescription: "有用戶端透過 SSH 代理程式要求使用此密碼庫金鑰簽章。請只在預期有此要求時允許。"
+sshSignDeny: "拒絕"
+sshSignAllowOnce: "僅允許一次"
 socket: 通訊端
 copySSHAuthSock: 複製 SSH_AUTH_SOCK
 sshAgentUnavailable: "代理程式無法使用：{reason}"

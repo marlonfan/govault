@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"context"
 	"sync"
 	"testing"
 	"time"
@@ -20,8 +21,13 @@ type fakeAgentHost struct {
 }
 
 func (h *fakeAgentHost) SocketPath() string { return "/tmp/govault-test/ssh-agent.sock" }
-func (h *fakeAgentHost) Start() error       { h.mu.Lock(); h.running = true; h.mu.Unlock(); return nil }
-func (h *fakeAgentHost) Stop()              { h.mu.Lock(); h.running, h.keys = false, nil; h.mu.Unlock() }
+func (h *fakeAgentHost) Start(sshagent.ConfirmSign) error {
+	h.mu.Lock()
+	h.running = true
+	h.mu.Unlock()
+	return nil
+}
+func (h *fakeAgentHost) Stop() { h.mu.Lock(); h.running, h.keys = false, nil; h.mu.Unlock() }
 func (h *fakeAgentHost) SetKeys(k []sshagent.Key) {
 	h.mu.Lock()
 	h.keys = k
@@ -103,4 +109,44 @@ func TestSSHAgentServesEligibleKeysWhileUnlocked(t *testing.T) {
 		running, keys := host.state()
 		return running && len(keys) == 0
 	})
+}
+
+func TestSSHApprovalDialog(t *testing.T) {
+	var model *AppModel
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		model = NewAppModel(cx, newMockVaultService(state.StatusUnlocked), PlatformHooks{})
+		model.SetSSHAgentEnabled(true)
+		return MainWindowView(cx, model)
+	}, nsgotest.Size(1100, 760))
+
+	request := sshagent.SignRequest{Comment: "Deploy Key", Fingerprint: "SHA256:test-fingerprint"}
+	for _, action := range []string{"allow", "deny", "escape", "timeout"} {
+		t.Run(action, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			result := make(chan bool, 1)
+			go func() { result <- model.confirmSSHSign(ctx, request) }()
+			app.WaitFor("id:ssh-sign-approval", 2*time.Second)
+			app.Find("text:Deploy Key")
+			app.Find("text:SHA256:test-fingerprint")
+			switch action {
+			case "allow", "deny":
+				app.Press("id:ssh-sign-" + action)
+			case "escape":
+				app.Key("escape")
+			case "timeout":
+				cancel()
+			}
+
+			select {
+			case approved := <-result:
+				if approved != (action == "allow") {
+					t.Fatalf("request approved = %v", approved)
+				}
+			case <-time.After(2 * time.Second):
+				t.Fatal("no approval result")
+			}
+			app.WaitUntil(2*time.Second, func() bool { return model.sshApproval.Get() == nil })
+		})
+	}
 }

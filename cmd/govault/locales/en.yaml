@@ -1007,6 +1007,10 @@ checkForUpdates: Check for Updates
 sshAgent: SSH Agent
 enableSSHAgent: Enable SSH agent
 enableSSHAgentDetail: Serve SSH keys from the unlocked vault. Keys with master password reprompt are not served.
+sshSignTitle: "Allow SSH signing?"
+sshSignDescription: "An SSH agent client is asking to sign with this vault key. Allow only if you expected this request."
+sshSignDeny: "Deny"
+sshSignAllowOnce: "Allow Once"
 socket:
   message: Socket
   description: The SSH agent's socket path.

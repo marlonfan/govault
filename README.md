@@ -156,7 +156,7 @@ On a free bitwarden.com account, GoVault shows the verification codes of your lo
 
 **Your vault**
 
-- Logins (with live verification codes), cards, identities, secure notes and **SSH keys**, with an Ed25519 key generator and an optional read-only local `ssh-agent` (off by default).
+- Logins (with live verification codes), cards, identities, secure notes and **SSH keys**, with an Ed25519 key generator and an optional read-only local `ssh-agent` (off by default). GoVault asks before signing with a vault key.
 - **Attachments**: encrypted upload, download and delete. Downloads are written as private files.
 - **Password history** for logins.
 - **Passkeys**: each login shows its passkey (website and creation date) read-only, and you can remove it. GoVault keeps passkeys and every other field it does not display intact when you edit an item.
