@@ -435,6 +435,7 @@ type AppModel struct {
 	SSOWaiting    *core.Signal[bool]
 	ssoMu         sync.Mutex
 	ssoAttemptID  uint64
+	signInViewGen uint64 // advances when the user opens Sign In Again
 	ssoCancel     context.CancelFunc
 	ssoURL        string
 	pendingSSO    *pendingSSOLogin
@@ -1254,35 +1255,37 @@ func (m *AppModel) submitSSOLogin(attemptID uint64, req state.SSOLoginRequest) {
 	m.ReleaseSecureInput()
 	m.LoginBusy.Set(true)
 	m.LoginError.Set("")
-	verifying := req.TwoFactorCode != ""
-	provider := req.TwoFactorProvider
 	ctx := state.WithAuthAttempt(context.Background(), m.Core.AuthAttempt())
 	gen := m.LockGeneration()
+	viewGen := m.signInViewGen
 
 	go func() {
 		err := m.Core.LoginSSO(ctx, req)
-		m.Scope.Post(func() {
-			if !m.isSSOAttempt(attemptID) || gen != m.LockGeneration() {
-				// If LoginSSO already committed a locked account before sleep
-				// or revocation invalidated this callback, reconcile the UI to
-				// that locked account (never unlocking it) so the app does not
-				// wake stranded on the sign-in screen.
-				if err == nil && m.Core.Status() == state.StatusLocked && (m.LockState.Get() == state.StatusLoggedOut || m.ReSignIn.Get()) {
-					m.reconcileCommittedLockedSSO(req.ServerURL)
-				}
-				return
-			}
-			m.LoginBusy.Set(false)
-			if err != nil {
-				m.loginFailed(err, verifying, provider)
-				if m.TwoFactor.Get() == nil {
-					m.pendingSSO = nil
-				}
-				return
-			}
-			m.finishSSOLogin(req.ServerURL)
-		})
+		m.Scope.Post(func() { m.completeSSOLogin(attemptID, gen, viewGen, req, err) })
 	}()
+}
+
+func (m *AppModel) completeSSOLogin(attemptID, gen, viewGen uint64, req state.SSOLoginRequest, err error) {
+	if viewGen != m.signInViewGen {
+		return
+	}
+	if !m.isSSOAttempt(attemptID) || gen != m.LockGeneration() {
+		// A login committed just before sleep may still need to put the
+		// current sign-in view on the lock screen.
+		if err == nil && m.Core.Status() == state.StatusLocked && (m.LockState.Get() == state.StatusLoggedOut || m.ReSignIn.Get()) {
+			m.reconcileCommittedLockedSSO(req.ServerURL)
+		}
+		return
+	}
+	m.LoginBusy.Set(false)
+	if err != nil {
+		m.loginFailed(err, req.TwoFactorCode != "", req.TwoFactorProvider)
+		if m.TwoFactor.Get() == nil {
+			m.pendingSSO = nil
+		}
+		return
+	}
+	m.finishSSOLogin(req.ServerURL)
 }
 
 // reconcileCommittedLockedSSO aligns the UI with an account that LoginSSO
@@ -1717,6 +1720,7 @@ func (m *AppModel) emailSentNotice(hint string) string {
 // SignInAgain shows the sign-in form over a locked vault without removing
 // the local copy; signing in replaces the saved sign-in.
 func (m *AppModel) SignInAgain() {
+	m.signInViewGen++
 	acct := m.Core.Account()
 	trusted := m.Core.TrustedServerURL(acct.ID)
 	m.ReSignIn.Set(true)

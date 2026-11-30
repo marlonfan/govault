@@ -652,3 +652,24 @@ func TestDesktopSSOSleepAfterCommitBeforeUIPublicationReconcilesLockedAccount(t 
 		t.Fatalf("post-ReSignIn sleep state invalid: lock=%v busy=%v resignin=%v", m.LockState.Get(), m.LoginBusy.Get(), m.ReSignIn.Get())
 	}
 }
+
+func TestDesktopSSOLateCompletionPreservesNewSignIn(t *testing.T) {
+	svc := newMockVaultService(state.StatusLocked)
+	svc.trustedServer = "https://vault.example.com"
+	var m *AppModel
+	app := nsgotest.Start(t, func(cx *core.Scope) core.Node {
+		m = NewAppModel(cx, svc, PlatformHooks{})
+		return MainWindowView(cx, m)
+	}, nsgotest.Size(1100, 900))
+
+	app.Post(func() {
+		attemptID := m.cancelSSOContext()
+		gen, viewGen := m.LockGeneration(), m.signInViewGen
+		m.SignInAgain()
+		// The previous login completes after the new form has been opened.
+		m.completeSSOLogin(attemptID, gen, viewGen, state.SSOLoginRequest{
+			ServerURL: "https://vault.example.com",
+		}, nil)
+	})
+	app.WaitFor("id:login-sso", 2*time.Second)
+}
