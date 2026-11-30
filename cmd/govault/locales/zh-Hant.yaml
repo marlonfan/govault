@@ -648,6 +648,9 @@ sshSignTitle: "允許 SSH 簽章？"
 sshSignDescription: "有用戶端透過 SSH 代理程式要求使用此密碼庫金鑰簽章。請只在預期有此要求時允許。"
 sshSignDeny: "拒絕"
 sshSignAllowOnce: "僅允許一次"
+sshFollowVault: "跟隨密碼庫鎖定"
+sshFollowVaultDetail: "關閉時每次簽章都需核准。開啟後，密碼庫未鎖定時直接簽章，鎖定後只有符合金鑰的要求才會提示解鎖。鎖定期間本機代理程式用戶端仍可讀取公開金鑰。"
+sshUnlockTitle: "解鎖以核准本次 SSH 簽章要求"
 socket: 通訊端
 copySSHAuthSock: 複製 SSH_AUTH_SOCK
 sshAgentUnavailable: "代理程式無法使用：{reason}"

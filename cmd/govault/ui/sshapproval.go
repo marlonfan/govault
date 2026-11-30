@@ -21,14 +21,32 @@ type sshApproval struct {
 func (m *AppModel) confirmSSHSign(ctx context.Context, request sshagent.SignRequest) bool {
 	prompt := &sshApproval{request: request, result: make(chan bool, 1)}
 	m.Scope.Post(func() {
-		if ctx.Err() != nil || m.LockState.Get() != state.StatusUnlocked || !m.Prefs.Get().SSHAgentEnabled || m.sshApproval.Get() != nil {
+		prefs := m.Prefs.Get()
+		status := m.Core.Status()
+		if ctx.Err() != nil || !prefs.SSHAgentEnabled || m.sshApproval.Get() != nil {
 			prompt.result <- false
 			return
 		}
+		if request.Locked {
+			if !prefs.SSHAgentFollowVault || status != state.StatusLocked ||
+				m.LockState.Get() != state.StatusLocked || m.LockBusy.Get() || m.ReSignIn.Get() {
+				prompt.result <- false
+				return
+			}
+		} else {
+			if status != state.StatusUnlocked || m.LockState.Get() != state.StatusUnlocked {
+				prompt.result <- false
+				return
+			}
+			if prefs.SSHAgentFollowVault {
+				prompt.result <- true
+				return
+			}
+		}
+		m.sshApproval.Set(prompt)
 		if m.Hooks.ShowSSHApproval != nil {
 			m.Hooks.ShowSSHApproval()
 		}
-		m.sshApproval.Set(prompt)
 	})
 	select {
 	case approved := <-prompt.result:
@@ -52,8 +70,11 @@ func (m *AppModel) finishSSHApproval(approved bool) {
 
 func sshApprovalDialog(cx *core.Scope, m *AppModel) core.Node {
 	return ui.Dialog{
-		TestID:      "ssh-sign-approval",
-		Open:        func() bool { return m.sshApproval.Get() != nil },
+		TestID: "ssh-sign-approval",
+		Open: func() bool {
+			prompt := m.sshApproval.Get()
+			return prompt != nil && !prompt.request.Locked
+		},
 		Title:       locales.SshSignTitle(cx),
 		Description: locales.SshSignDescription(cx),
 		OnOpenChange: func(open bool, _ base.Reason) {
@@ -99,6 +120,40 @@ func sshApprovalDialog(cx *core.Scope, m *AppModel) core.Node {
 				Variant: ui.ButtonPrimary,
 				OnPress: func() { m.finishSSHApproval(true) },
 			},
+		},
+	}
+}
+
+func sshUnlockNotice(m *AppModel) core.Node {
+	return core.Show{
+		When: func() bool {
+			prompt := m.sshApproval.Get()
+			return prompt != nil && prompt.request.Locked
+		},
+		Then: func(cx *core.Scope) core.Node {
+			cx.OnKey("escape", func() { m.finishSSHApproval(false) })
+			return core.View{
+				TestID: "ssh-unlock-notice",
+				Class:  "items-center gap-2",
+				Children: []core.Node{
+					core.Text{Class: "text-center text-[13px] font-medium text-gv-fg", Content: locales.SshUnlockTitle(cx)},
+					core.Text{
+						Class: "text-center text-[12px] text-gv-fg2",
+						ContentFunc: func() string {
+							if prompt := m.sshApproval.Get(); prompt != nil {
+								return prompt.request.Fingerprint
+							}
+							return ""
+						},
+					},
+					ui.Button{
+						TestID:  "ssh-unlock-deny",
+						Text:    locales.SshSignDeny(cx),
+						Variant: ui.ButtonSecondary,
+						OnPress: func() { m.finishSSHApproval(false) },
+					},
+				},
+			}
 		},
 	}
 }

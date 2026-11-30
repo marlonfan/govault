@@ -73,6 +73,7 @@ type UserPrefs struct {
 	AutoLockMinutes       int                   `json:"autoLockMinutes"`
 	LockOnSleep           bool                  `json:"lockOnSleep"`
 	SSHAgentEnabled       bool                  `json:"sshAgentEnabled"`
+	SSHAgentFollowVault   bool                  `json:"sshAgentFollowVault,omitempty"`
 	ShowFavicons          *bool                 `json:"showFavicons,omitempty"`
 	ClipboardClearSeconds int                   `json:"clipboardClearSeconds"`
 	LaunchAtLogin         bool                  `json:"launchAtLogin"`
@@ -199,7 +200,8 @@ type SSHAgentHost interface {
 	SocketPath() string
 	Start(confirm sshagent.ConfirmSign) error
 	Stop()
-	SetKeys(keys []sshagent.Key)
+	SetKeys(keys []sshagent.Key, followVault bool)
+	Lock()
 	Clear()
 }
 
@@ -770,7 +772,10 @@ func NewAppModel(app *core.Scope, coreSvc state.VaultService, hooks PlatformHook
 		}
 	})
 
-	agentOn := core.NewMemo(app, func() bool { return m.Prefs.Get().SSHAgentEnabled })
+	agentOn := core.NewMemo(app, func() [2]bool {
+		p := m.Prefs.Get()
+		return [2]bool{p.SSHAgentEnabled, p.SSHAgentFollowVault}
+	})
 	app.Effect(func() {
 		agentOn.Get()
 		m.LockState.Get()
@@ -1819,6 +1824,11 @@ func (m *AppModel) finishUnlock() {
 	m.LockAutoFired = false
 	m.LockState.Set(state.StatusUnlocked)
 	m.RefreshVaultData()
+	if prompt := m.sshApproval.Get(); prompt != nil && prompt.request.Locked {
+		m.syncSSHAgent()
+		prefs := m.Prefs.Get()
+		m.finishSSHApproval(prefs.SSHAgentEnabled && prefs.SSHAgentFollowVault && m.Core.Status() == state.StatusUnlocked)
+	}
 	m.ResetIdleTimer()
 	m.ReleaseSecureInput()
 	m.SyncNow(true)
@@ -1828,6 +1838,9 @@ func (m *AppModel) unlockFailed(msg string) {
 	m.LockBusy.Set(false)
 	m.LockError.Set(msg)
 	m.LockPasswordRef.Focus()
+	if prompt := m.sshApproval.Get(); prompt != nil && prompt.request.Locked {
+		m.finishSSHApproval(false)
+	}
 }
 
 func (m *AppModel) biometricUnlockReady() bool {
@@ -2152,8 +2165,13 @@ func (m *AppModel) clearUnlockedUI() {
 	m.GenResult.Set("")
 	m.EditBusy.Set(false)
 	m.RepromptBusy.Set(false)
+	m.finishSSHApproval(false)
 	if m.Hooks.SSHAgent != nil {
-		m.Hooks.SSHAgent.Clear()
+		if m.Core.Status() == state.StatusLocked {
+			m.Hooks.SSHAgent.Lock()
+		} else {
+			m.Hooks.SSHAgent.Clear()
+		}
 	}
 	m.Reprompt.Set(RepromptModal{})
 	m.RepromptPW.Set("")
@@ -2217,6 +2235,7 @@ func (m *AppModel) LockOnSystemEvent() bool {
 // clearAuthInputs empties every password field and ends every sign-in or
 // unlock the UI shows as running.
 func (m *AppModel) clearAuthInputs() {
+	m.finishSSHApproval(false)
 	m.abortSSOUI()
 	m.LockBusy.Set(false)
 	m.LoginBusy.Set(false)
@@ -2493,6 +2512,13 @@ func (m *AppModel) SetSSHAgentEnabled(on bool) {
 	})
 }
 
+func (m *AppModel) SetSSHAgentFollowVault(on bool) {
+	m.UpdatePrefs(func(p UserPrefs) UserPrefs {
+		p.SSHAgentFollowVault = on
+		return p
+	})
+}
+
 func (m *AppModel) CopySSHAuthSock() {
 	if path := m.SSHAgentSocketPath(); path != "" {
 		m.CopyPlainValue(locales.Copied(m.Scope, "SSH_AUTH_SOCK"), fmt.Sprintf("export SSH_AUTH_SOCK=%q", path))
@@ -2514,11 +2540,29 @@ func (m *AppModel) syncSSHAgent() {
 		return
 	}
 	m.SSHAgentError.Set("")
-	if m.LockState.Get() != state.StatusUnlocked {
+	prefs := m.Prefs.Get()
+	gen := m.LockGeneration()
+	switch m.Core.Status() {
+	case state.StatusUnlocked:
+		if m.LockState.Get() != state.StatusUnlocked {
+			return
+		}
+		keys := m.agentKeys()
+		_, _ = m.publishIfUnlocked(gen, func() error {
+			if m.Core.Status() == state.StatusUnlocked {
+				host.SetKeys(keys, prefs.SSHAgentFollowVault)
+			}
+			return nil
+		})
+	case state.StatusLocked:
+		if prefs.SSHAgentFollowVault {
+			host.Lock()
+		} else {
+			host.Clear()
+		}
+	default:
 		host.Clear()
-		return
 	}
-	host.SetKeys(m.agentKeys())
 }
 
 // agentKeys lists the SSH keys the agent may serve: active, viewable and not behind a master password reprompt.

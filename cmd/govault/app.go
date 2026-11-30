@@ -97,9 +97,13 @@ func NewDesktopShell(app *core.Scope, demoMode bool) *DesktopShell {
 		DeviceType: deviceTypeForOS(),
 		OnStatusChange: func(st state.LockStatus) {
 			if st != state.StatusUnlocked {
-				shell.sshAgent.Clear()
 				if m := shell.model; m != nil {
 					m.RevokePending()
+				}
+				if st == state.StatusLocked {
+					shell.sshAgent.Lock()
+				} else {
+					shell.sshAgent.Clear()
 				}
 			}
 			app.Post(func() {

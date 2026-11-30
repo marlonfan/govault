@@ -648,6 +648,9 @@ sshSignTitle: "允许 SSH 签名？"
 sshSignDescription: "有客户端通过 SSH 代理请求使用此密码库密钥签名。请仅在预期有此请求时允许。"
 sshSignDeny: "拒绝"
 sshSignAllowOnce: "仅允许一次"
+sshFollowVault: "跟随密码库锁定"
+sshFollowVaultDetail: "关闭时每次签名都需要审批。开启后，密码库未锁定时直接签名，锁定后只有匹配到密钥的请求才会要求解锁。锁定期间本地代理客户端仍可读取公钥。"
+sshUnlockTitle: "解锁以批准本次 SSH 签名请求"
 socket: 套接字
 copySSHAuthSock: 复制 SSH_AUTH_SOCK
 sshAgentUnavailable: "代理不可用：{reason}"

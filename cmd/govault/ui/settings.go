@@ -317,6 +317,16 @@ func sshAgentSection(m *AppModel) core.Node {
 		if !m.Prefs.Get().SSHAgentEnabled {
 			return card(rows...)
 		}
+		rows = append(rows, settingsRow(
+			locales.SshFollowVault(cx),
+			locales.SshFollowVaultDetail(cx),
+			ui.Switch{
+				TestID:   "settings-ssh-follow-vault",
+				Label:    locales.SshFollowVault(cx),
+				Checked:  func() bool { return m.Prefs.Get().SSHAgentFollowVault },
+				OnChange: m.SetSSHAgentFollowVault,
+			},
+		))
 		rows = append(rows, core.View{
 			Class: "flex-row items-center gap-3 pl-4 pr-2.5 py-2.5",
 			Children: []core.Node{

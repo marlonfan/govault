@@ -10,6 +10,10 @@ import (
 
 func LockView(cx *core.Scope, m *AppModel) core.Node {
 	cx.Effect(func() {
+		if m.sshApproval.Get() != nil {
+			m.LockAutoFired = true
+			return
+		}
 		if m.MainWinVisible.Get() && !m.LockAutoFired && m.biometricUnlockReady() && m.Prefs.Get().AutoPromptBiometric {
 			m.LockAutoFired = true
 			m.UnlockWithBiometric(cx)
@@ -70,6 +74,7 @@ func LockView(cx *core.Scope, m *AppModel) core.Node {
 				return core.Text{Class: "text-center text-[12px] text-gv-fg2", Content: detail}
 			},
 		},
+		sshUnlockNotice(m),
 		core.Show{
 			When: biometric,
 			Then: func(cx *core.Scope) core.Node {

@@ -52,11 +52,11 @@ func (h *sshAgentHost) Stop() {
 	}
 }
 
-func (h *sshAgentHost) SetKeys(keys []sshagent.Key) {
+func (h *sshAgentHost) SetKeys(keys []sshagent.Key, followVault bool) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.srv != nil {
-		h.srv.SetKeys(keys)
+		h.srv.SetKeys(keys, followVault)
 	}
 }
 
@@ -68,5 +68,16 @@ func (h *sshAgentHost) Clear() {
 	defer h.mu.Unlock()
 	if h.srv != nil {
 		h.srv.Clear()
+	}
+}
+
+func (h *sshAgentHost) Lock() {
+	if h == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.srv != nil {
+		h.srv.Lock()
 	}
 }

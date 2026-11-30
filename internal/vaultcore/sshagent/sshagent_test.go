@@ -43,7 +43,7 @@ func TestServer_ListSignAndClear(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := srv.SetKeys([]Key{{PrivateKey: key.PrivateKey, Comment: "Deploy Key"}, {PrivateKey: "garbage"}}); n != 1 {
+	if n := srv.SetKeys([]Key{{PrivateKey: key.PrivateKey, Comment: "Deploy Key"}, {PrivateKey: "garbage"}}, false); n != 1 {
 		t.Fatalf("SetKeys loaded %d keys, want 1", n)
 	}
 
@@ -123,7 +123,7 @@ func TestRevokeSign(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = srv.Close() })
 			keys := []Key{{PrivateKey: key.PrivateKey}}
-			srv.SetKeys(keys)
+			srv.SetKeys(keys, false)
 			conn, err := net.Dial("unix", path)
 			if err != nil {
 				t.Fatal(err)
@@ -149,7 +149,7 @@ func TestRevokeSign(t *testing.T) {
 			case "clear":
 				srv.Clear()
 			case "replace":
-				srv.SetKeys(keys)
+				srv.SetKeys(keys, false)
 			case "close":
 				_ = srv.Close()
 			}
@@ -162,5 +162,90 @@ func TestRevokeSign(t *testing.T) {
 				t.Fatal("signature succeeded after revocation")
 			}
 		})
+	}
+}
+
+func TestFollowVault(t *testing.T) {
+	key, err := gen.GenerateEd25519SSHKey("deploy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := gen.GenerateEd25519SSHKey("unavailable")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unknown, _, _, _, err := ssh.ParseAuthorizedKey([]byte(other.PublicKey))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	keys := []Key{{PrivateKey: key.PrivateKey, Comment: "Deploy Key"}}
+	requests := make(chan SignRequest, 1)
+	reload := make(chan []Key, 1)
+	path := filepath.Join(t.TempDir(), "a.sock")
+	var srv *Server
+	srv, err = Listen(path, func(_ context.Context, req SignRequest) bool {
+		requests <- req
+		select {
+		case loaded := <-reload:
+			srv.SetKeys(loaded, true)
+		default:
+		}
+		return true
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	conn, err := net.Dial("unix", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
+	client := agent.NewClient(conn)
+
+	srv.SetKeys(keys, false)
+	srv.Lock()
+	if list, err := client.List(); err != nil || len(list) != 0 {
+		t.Fatalf("default locked list = %v, %v", list, err)
+	}
+
+	srv.SetKeys(keys, true)
+	srv.Lock()
+	list, err := client.List()
+	if err != nil || len(list) != 1 || list[0].Comment != "" || ssh.FingerprintSHA256(list[0]) != key.KeyFingerprint {
+		t.Fatalf("locked public list = %v, %v", list, err)
+	}
+	data := []byte("challenge")
+	if _, err := client.Sign(unknown, data); err == nil || len(requests) != 0 {
+		t.Fatal("unknown key did not fail without a prompt")
+	}
+
+	if _, err := client.Sign(list[0], data); err == nil {
+		t.Fatal("signed with a parked public identity before unlocking")
+	}
+	<-requests
+	reload <- keys
+	sig, err := client.Sign(list[0], data)
+	if err != nil || list[0].Verify(data, sig) != nil {
+		t.Fatalf("sign after unlock = %v", err)
+	}
+	if req := <-requests; !req.Locked || req.Fingerprint != key.KeyFingerprint {
+		t.Fatalf("request = %+v", req)
+	}
+
+	srv.Lock()
+	reload <- nil
+	if _, err := client.Sign(list[0], data); err == nil {
+		t.Fatal("signed with a key that was unavailable after unlocking")
+	}
+	<-requests
+
+	srv.SetKeys(keys, true)
+	srv.Lock()
+	srv.Clear()
+	if list, err := client.List(); err != nil || len(list) != 0 {
+		t.Fatalf("list after clear = %v, %v", list, err)
 	}
 }

@@ -2292,6 +2292,9 @@ const (
 	textSshSignDescription
 	textSshSignDeny
 	textSshSignAllowOnce
+	textSshFollowVault
+	textSshFollowVaultDetail
+	textSshUnlockTitle
 	textSocket
 	textCopySSHAuthSock
 	textSshAgentInUse
@@ -2893,6 +2896,9 @@ var keyOfText = [numTexts]string{
 	"sshSignDescription",
 	"sshSignDeny",
 	"sshSignAllowOnce",
+	"sshFollowVault",
+	"sshFollowVaultDetail",
+	"sshUnlockTitle",
 	"socket",
 	"copySSHAuthSock",
 	"sshAgentInUse",
@@ -3492,6 +3498,9 @@ var textsEn = i18n.NewTexts(""+
 	"An SSH agent client is asking to sign with this vault key. Allow only if you expected this request."+
 	"Deny"+
 	"Allow Once"+
+	"Follow vault lock"+
+	"Ask before every signature when off. When on, sign while unlocked and ask you to unlock for a matching request after lock. Public keys stay available to local agent clients while locked."+
+	"Unlock to approve this SSH signing request"+
 	"Socket"+
 	"Copy SSH_AUTH_SOCK"+
 	"Another process already serves this socket."+
@@ -4088,6 +4097,9 @@ var textsEn = i18n.NewTexts(""+
 		99,
 		4,
 		10,
+		17,
+		186,
+		42,
 		6,
 		18,
 		43,
@@ -4687,6 +4699,9 @@ var textsDe = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"SSH_AUTH_SOCK kopieren"+
 	"Ein anderer Prozess verwendet diesen Socket bereits."+
@@ -5279,6 +5294,9 @@ var textsDe = i18n.NewTexts(""+
 		9,
 		20,
 		124,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -5882,6 +5900,9 @@ var textsEs = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"Copiar SSH_AUTH_SOCK"+
 	"Otro proceso ya está usando este socket."+
@@ -6474,6 +6495,9 @@ var textsEs = i18n.NewTexts(""+
 		10,
 		18,
 		113,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -7077,6 +7101,9 @@ var textsFr = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"Copier SSH_AUTH_SOCK"+
 	"Un autre processus utilise déjà ce socket."+
@@ -7669,6 +7696,9 @@ var textsFr = i18n.NewTexts(""+
 		9,
 		21,
 		116,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -8272,6 +8302,9 @@ var textsJa = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"ソケット"+
 	"SSH_AUTH_SOCK をコピー"+
 	"別のプロセスがこのソケットを使用中です。"+
@@ -8864,6 +8897,9 @@ var textsJa = i18n.NewTexts(""+
 		22,
 		40,
 		155,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -9467,6 +9503,9 @@ var textsKo = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"소켓"+
 	"SSH_AUTH_SOCK 복사"+
 	"다른 프로세스가 이미 이 소켓을 사용 중입니다."+
@@ -10059,6 +10098,9 @@ var textsKo = i18n.NewTexts(""+
 		16,
 		26,
 		140,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -10662,6 +10704,9 @@ var textsPtBR = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"Socket"+
 	"Copiar SSH_AUTH_SOCK"+
 	"Outro processo já está usando este socket."+
@@ -11254,6 +11299,9 @@ var textsPtBR = i18n.NewTexts(""+
 		10,
 		17,
 		109,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -11857,6 +11905,9 @@ var textsRu = i18n.NewTexts(""+
 	""+
 	""+
 	""+
+	""+
+	""+
+	""+
 	"Сокет"+
 	"Копировать SSH_AUTH_SOCK"+
 	"Этот сокет уже используется другим процессом."+
@@ -12449,6 +12500,9 @@ var textsRu = i18n.NewTexts(""+
 		14,
 		31,
 		195,
+		0,
+		0,
+		0,
 		0,
 		0,
 		0,
@@ -13052,6 +13106,9 @@ var textsZhHans = i18n.NewTexts(""+
 	"有客户端通过 SSH 代理请求使用此密码库密钥签名。请仅在预期有此请求时允许。"+
 	"拒绝"+
 	"仅允许一次"+
+	"跟随密码库锁定"+
+	"关闭时每次签名都需要审批。开启后，密码库未锁定时直接签名，锁定后只有匹配到密钥的请求才会要求解锁。锁定期间本地代理客户端仍可读取公钥。"+
+	"解锁以批准本次 SSH 签名请求"+
 	"套接字"+
 	"复制 SSH_AUTH_SOCK"+
 	"另一个进程已占用此套接字。"+
@@ -13648,6 +13705,9 @@ var textsZhHans = i18n.NewTexts(""+
 		107,
 		6,
 		15,
+		21,
+		201,
+		38,
 		9,
 		20,
 		39,
@@ -14247,6 +14307,9 @@ var textsZhHant = i18n.NewTexts(""+
 	"有用戶端透過 SSH 代理程式要求使用此密碼庫金鑰簽章。請只在預期有此要求時允許。"+
 	"拒絕"+
 	"僅允許一次"+
+	"跟隨密碼庫鎖定"+
+	"關閉時每次簽章都需核准。開啟後，密碼庫未鎖定時直接簽章，鎖定後只有符合金鑰的要求才會提示解鎖。鎖定期間本機代理程式用戶端仍可讀取公開金鑰。"+
+	"解鎖以核准本次 SSH 簽章要求"+
 	"通訊端"+
 	"複製 SSH_AUTH_SOCK"+
 	"另一個程序已使用此通訊端。"+
@@ -14843,6 +14906,9 @@ var textsZhHant = i18n.NewTexts(""+
 		113,
 		6,
 		15,
+		21,
+		207,
+		38,
 		9,
 		20,
 		39,
@@ -26346,6 +26412,27 @@ func SshSignAllowOnce(cx *core.Scope) string { return For(cx).SshSignAllowOnce()
 
 // SshSignAllowOnce is the package's SshSignAllowOnce in the language of msgs.
 func (msgs Messages) SshSignAllowOnce() string { return msgs.text(textSshSignAllowOnce) }
+
+// SshFollowVault says "Follow vault lock"
+// in the language the app shows under cx.
+func SshFollowVault(cx *core.Scope) string { return For(cx).SshFollowVault() }
+
+// SshFollowVault is the package's SshFollowVault in the language of msgs.
+func (msgs Messages) SshFollowVault() string { return msgs.text(textSshFollowVault) }
+
+// SshFollowVaultDetail says "Ask before every signature when off. When on, sign while unlocked and ask you to unlock for a matching request after lock. Public keys stay available to local agent clients while locked."
+// in the language the app shows under cx.
+func SshFollowVaultDetail(cx *core.Scope) string { return For(cx).SshFollowVaultDetail() }
+
+// SshFollowVaultDetail is the package's SshFollowVaultDetail in the language of msgs.
+func (msgs Messages) SshFollowVaultDetail() string { return msgs.text(textSshFollowVaultDetail) }
+
+// SshUnlockTitle says "Unlock to approve this SSH signing request"
+// in the language the app shows under cx.
+func SshUnlockTitle(cx *core.Scope) string { return For(cx).SshUnlockTitle() }
+
+// SshUnlockTitle is the package's SshUnlockTitle in the language of msgs.
+func (msgs Messages) SshUnlockTitle() string { return msgs.text(textSshUnlockTitle) }
 
 // Socket says "Socket"
 // in the language the app shows under cx.
